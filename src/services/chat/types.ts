@@ -10,13 +10,15 @@ import type {
 } from '../api/types.js'
 
 /**
- * 消息附件。id 是本地标识（IndexedDB files 表的主键，原件按它存储，所有引用同一 id 的消息共用一份），
- * 导入的附件沿用导出产物里的文件 ID；本地没有原件的附件只展示文件名，不进入请求。
+ * 消息附件。id 是附件标识（服务端 D1 的 attachments 表主键；本机 IndexedDB files 表按它缓存原件，
+ * 所有引用同一 id 的消息共用一份），导入的附件沿用导出产物里的文件 ID；本地没有原件的附件只展示文件名，不进入请求。
  * serverId 是 Files API 返回的 file_id，导入的数据或尚未上传成功的文件为 null，发送前补传。
  */
 export type FileAttachment = {
   id: string
   serverId: string | null
+  /** 预留给后续 R2 附件存储的对象 key；第一版不使用。 */
+  objectKey?: string | null
   /** 当前 serverId 对应的上传图片已确认符合长边限制。旧记录缺少此字段。 */
   imageSizeChecked?: boolean
   name: string

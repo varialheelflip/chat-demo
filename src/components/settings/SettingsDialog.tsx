@@ -462,8 +462,12 @@ const useHistoryImport = () => {
         setProgress({ processed, total })
       )
       setStatus({ key: count === 1 ? 'historyImportedOne' : 'historyImported', params: { count } })
-    } catch {
-      setStatus({ key: 'historyImportFailed', error: true })
+    } catch (error) {
+      setStatus(
+        error instanceof BackupError && error.key === 'backupTooManySessions'
+          ? { key: 'backupTooManySessions', error: true }
+          : { key: 'historyImportFailed', error: true }
+      )
     } finally {
       importing.current = false
       setProgress(null)

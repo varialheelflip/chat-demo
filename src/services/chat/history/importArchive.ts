@@ -1,4 +1,4 @@
-import * as db from '../db.js'
+import type { StoredFile } from '../db.js'
 import type { Session } from '../types.js'
 import { BackupError, fail } from './errors.js'
 import type { SessionIndexEntry } from './format.js'
@@ -15,6 +15,14 @@ import {
 } from './zipReader.js'
 
 export type ImportProgressCallback = (processed: number, total: number) => void
+
+export type ImportArchiveResult = {
+  sessions: Session[]
+  files: StoredFile[]
+}
+
+/** 第一版简单导入：一次最多导入的会话数。 */
+const MAX_IMPORT_SESSIONS = 10
 
 const fileOwner = (path: string) => /^chat_sessions\/([^/]+)_files\//.exec(path)?.[1]
 
@@ -62,7 +70,7 @@ const readJson = async (entry: ArchiveEntry): Promise<unknown> => {
 
 /**
  * 检查 ZIP 格式、首个 manifest 条目及格式版本。
- * 校验失败时保留正在生成的回答和现有暂存数据。
+ * 校验失败时保留正在生成的回答和现有数据。
  */
 export const checkArchiveFormat = async (file: File): Promise<void> => {
   if (!(await isZipFile(file))) {
@@ -85,12 +93,12 @@ export const checkArchiveFormat = async (file: File): Promise<void> => {
 /**
  * 按会话读取 JSON 和对应文件，保留归档物理顺序的格式校验。
  * 也支持会话与图片交错排列、index 位于末尾的条目顺序。
- * 写入导入暂存存储；调用方负责先清空暂存，成功后替换正式数据，失败时清理暂存。
+ * 返回解析后的会话与图片原件；调用方负责替换服务端数据并写入本机图片缓存。
  */
 export const importArchive = async (
   file: File,
   onProgress?: ImportProgressCallback
-): Promise<void> => {
+): Promise<ImportArchiveResult> => {
   if (!(await isZipFile(file))) {
     fail('backupUnrecognized')
   }
@@ -99,6 +107,8 @@ export const importArchive = async (
   const fileSessions = new Map<string, Set<string>>()
   // 同一图片可能出现在多个会话目录，待写入的原件也参与去重。
   const stored = new Map<string, string>()
+  const sessions: Session[] = []
+  const files: StoredFile[] = []
   let manifest = false
   let index: SessionIndexEntry[] | undefined
   let currentSessionId: string | undefined
@@ -113,7 +123,7 @@ export const importArchive = async (
       return
     }
     await flushImages()
-    await db.addStagingSessions(sessionBatch)
+    sessions.push(...sessionBatch)
     sessionBatch = []
     sessionBatchBytes = 0
     if (imported.size < totalSessions) {
@@ -123,13 +133,13 @@ export const importArchive = async (
 
   const maxImageBatchCount = 16
   const maxImageBatchBytes = 4 * 1024 * 1024
-  let imageBatch: db.StoredFile[] = []
+  let imageBatch: StoredFile[] = []
   let imageBatchBytes = 0
   const flushImages = async () => {
     if (!imageBatch.length) {
       return
     }
-    await db.saveStagingFiles(imageBatch)
+    files.push(...imageBatch)
     imageBatch = []
     imageBatchBytes = 0
   }
@@ -164,6 +174,9 @@ export const importArchive = async (
       }
     }
     totalSessions = filesBySession.size
+    if (totalSessions > MAX_IMPORT_SESSIONS) {
+      fail('backupTooManySessions')
+    }
     onProgress?.(0, totalSessions)
     for (const entry of entries) {
       const { path } = entry
@@ -250,10 +263,21 @@ export const importArchive = async (
       targetSessions.add(sessionId)
     }
   }
-  if (targetSessions.size > 0) {
-    await db.updateStagingFileTypes(stored, targetSessions)
+  for (const session of sessions) {
+    if (!targetSessions.has(session.id)) {
+      continue
+    }
+    for (const message of session.messages) {
+      if (message.role !== 'user') {
+        continue
+      }
+      for (const attachment of message.files) {
+        attachment.mimeType = stored.get(attachment.id) ?? ''
+      }
+    }
   }
   if (totalSessions > 0) {
     onProgress?.(imported.size, totalSessions)
   }
+  return { sessions, files }
 }

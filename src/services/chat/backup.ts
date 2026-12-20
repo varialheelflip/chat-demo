@@ -42,7 +42,7 @@ export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
 
 /**
  * 确认覆盖后调用：先检查 ZIP 格式与版本，校验失败时保留正在生成的回答；
- * 通过后从 ZIP 流式写入暂存，成功才替换原有会话与图片原件。返回导入的会话数。
+ * 通过后解析归档，最多 10 个会话，并替换服务端会话记录与本机图片原件缓存。返回导入的会话数。
  */
 export const importHistory = (file: File, onProgress?: ImportProgressCallback): Promise<number> =>
   enqueueBackup(async () => {
@@ -51,8 +51,8 @@ export const importHistory = (file: File, onProgress?: ImportProgressCallback): 
     return replaceHistory(() => importArchive(file, onProgress))
   })
 
-/** 确认删除后调用：以空历史原子替换全部本地会话与附件，保留 API Key 和其他设置。 */
+/** 确认删除后调用：以空历史替换全部会话与附件，保留 API Key 和其他设置。 */
 export const clearHistory = (): Promise<void> =>
   enqueueBackup(async () => {
-    await replaceHistory(async () => {})
+    await replaceHistory(async () => ({ sessions: [], files: [] }))
   })

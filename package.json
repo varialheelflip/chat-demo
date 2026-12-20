@@ -7,10 +7,14 @@
   "type": "module",
   "scripts": {
     "dev": "rspack serve -c rspack.config.ts",
-    "build": "rm -rf dist && NODE_ENV=production rspack build -c rspack.config.ts",
+    "build": "rspack build -c rspack.config.ts",
     "type": "tsc -p tsconfig.json",
-    "lint": "oxlint src rspack.config.ts",
-    "format": "oxfmt --write ."
+    "lint": "oxlint src server rspack.config.ts",
+    "format": "oxfmt --write .",
+    "worker:dev": "wrangler dev",
+    "worker:deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute chat-demo-db --local --file=./server/schema.sql",
+    "db:init:remote": "wrangler d1 execute chat-demo-db --remote --file=./server/schema.sql"
   },
   "dependencies": {
     "@types/katex": "^0.16.5",
@@ -42,6 +46,7 @@
     "@types/node": "~20.9.2",
     "oxfmt": "0.48.0",
     "oxlint": "1.63.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "wrangler": "^4.176.0"
   }
 }

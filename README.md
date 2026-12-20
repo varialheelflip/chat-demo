@@ -2,9 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A static chat demo powered by the DeepSeek API. No application backend is required: the browser connects directly to the configured API service.
-
-You can [try the app online](https://deepseek-ai.github.io/chat-demo/) or download the archive from [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases), extract it, and double-click `index.html` to use it locally without installation or a build. Enter your API key in Settings before your first chat.
+A chat demo powered by the DeepSeek API. Chat history is stored in Cloudflare D1 through a Worker, while the browser connects directly to the configured DeepSeek API service. Enter your API key in Settings before your first chat.
 
 ## Getting started
 
@@ -14,18 +12,36 @@ Install Node.js 22.12+ and pnpm, then run:
 git clone https://github.com/deepseek-ai/chat-demo.git
 cd chat-demo
 pnpm install
+pnpm build
+pnpm db:init:local
+pnpm worker:dev
+```
+
+In another terminal, start the frontend development server:
+
+```sh
 pnpm dev
 ```
 
-Open http://localhost:8090.
+Open http://localhost:8090. The dev server proxies `/api` to the local Worker at http://localhost:8787.
 
-To build the static site:
+## Deploying to Cloudflare
 
-```sh
-pnpm build
-```
+1. Log in and create a D1 database:
 
-The output is written to `dist/`. Deploy it to a static web server or open `dist/index.html` directly. Opening the file directly requires browser support for storage on `file://` pages and an API service that permits their cross-origin requests.
+   ```sh
+   pnpm exec wrangler login
+   pnpm exec wrangler d1 create chat-demo-db
+   ```
+
+2. Put the returned `database_id` into [wrangler.toml](wrangler.toml).
+3. Build the frontend, initialize the remote schema, and deploy the Worker with its static assets:
+
+   ```sh
+   pnpm build
+   pnpm db:init:remote
+   pnpm worker:deploy
+   ```
 
 ## Features
 
@@ -37,21 +53,25 @@ The output is written to `dist/`. Deploy it to a static web server or open `dist
 
 ## Data and storage
 
-Your API key and settings are stored in the browser's localStorage. Conversations and original attachments are stored in IndexedDB. Local data is isolated by browser profile and site origin. Sending messages, uploading attachments, and using speech features sends the relevant content to the configured API service.
+Your API key and settings are stored in the browser's localStorage. Conversations, messages, and attachment metadata are stored in Cloudflare D1 through the Worker, so different devices see the same chat history. Original attachment files stay in the current device's IndexedDB as a local cache; server-side attachment storage (R2) is not enabled in this version. Sending messages, uploading attachments, and using speech features sends the relevant content to the configured API service.
 
-History import and export in Settings use ZIP archives. After confirmation and successful validation, importing replaces all local conversations and attachments. Exports include conversations and locally available original images, but exclude API keys, settings, and original non-image attachments. See the [history import/export documentation (Chinese)](src/services/chat/history/README.md) for the archive format and preservation details.
+History import and export in Settings use ZIP archives. After confirmation and successful validation, importing replaces all conversations and local attachments, with a limit of 10 chats per import. Exports include conversations and locally available original images, but exclude API keys, settings, and original non-image attachments. See the [history import/export documentation (Chinese)](src/services/chat/history/README.md) for the archive format and preservation details.
 
-Settings → Data → Delete all chats clears all local conversations, original attachments, and unsent drafts after confirmation. It stops ongoing replies and returns to a new chat. Your API key and settings are preserved; files already uploaded to the API service are not deleted.
+Settings → Data → Delete all chats clears all conversations, local original attachments, and unsent drafts after confirmation. It stops ongoing replies and returns to a new chat. Your API key and settings are preserved; files already uploaded to the API service are not deleted.
 
 ## Development
 
-| Command       | Description                  |
-| ------------- | ---------------------------- |
-| `pnpm dev`    | Start the development server |
-| `pnpm build`  | Build into `dist/`           |
-| `pnpm type`   | Run TypeScript type checks   |
-| `pnpm lint`   | Lint with oxlint             |
-| `pnpm format` | Format with oxfmt            |
+| Command               | Description                               |
+| --------------------- | ----------------------------------------- |
+| `pnpm dev`            | Start the frontend dev server (port 8090) |
+| `pnpm worker:dev`     | Start the local Worker (port 8787)        |
+| `pnpm worker:deploy`  | Deploy the Worker and static assets       |
+| `pnpm build`          | Build the frontend into `dist/`           |
+| `pnpm db:init:local`  | Create tables in the local D1 database    |
+| `pnpm db:init:remote` | Create tables in the remote D1 database   |
+| `pnpm type`           | Run TypeScript type checks                |
+| `pnpm lint`           | Lint with oxlint                          |
+| `pnpm format`         | Format with oxfmt                         |
 
 [rspack.config.ts](rspack.config.ts) uses `https://api.deepseek.com` by default. Use `createConfig({ apiOrigin, devServer })` to customize the API origin and development server proxy.
 
@@ -68,6 +88,9 @@ src/
     markdown/          Markdown parsing, syntax highlighting, and diagrams
     speech/            Audio recording and read-aloud playback
   utils/               Shared utilities
+server/
+  index.ts             Worker entry: session API and static asset fallback
+  schema.sql           D1 table definitions
 ```
 
 ## License

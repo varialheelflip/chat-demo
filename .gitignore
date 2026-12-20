@@ -3,6 +3,8 @@ dist/
 build/
 .pnpm-store/
 .cache/
+.wrangler/
+.idea/
 *.log
 .DS_Store
 .env

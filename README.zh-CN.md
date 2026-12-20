@@ -2,9 +2,7 @@
 
 [English](README.md) | 简体中文
 
-基于 DeepSeek API 的静态聊天示例。无需应用后端，浏览器直接请求配置的 API 服务。
-
-点击 [在线体验](https://deepseek-ai.github.io/chat-demo/) 即可使用，也可以前往 [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases) 下载压缩包，解压后双击 `index.html` 在本地使用，无需安装或构建。首次使用时，请在设置中填写 API Key。
+基于 DeepSeek API 的聊天示例。对话记录通过 Worker 存储在 Cloudflare D1 中，浏览器仍直接请求配置的 DeepSeek API 服务。首次使用时，请在设置中填写 API Key。
 
 ## 运行
 
@@ -14,18 +12,36 @@
 git clone https://github.com/deepseek-ai/chat-demo.git
 cd chat-demo
 pnpm install
+pnpm build
+pnpm db:init:local
+pnpm worker:dev
+```
+
+另开一个终端启动前端开发服务器：
+
+```sh
 pnpm dev
 ```
 
-打开 http://localhost:8090 。
+打开 http://localhost:8090 。开发服务器会将 `/api` 代理到本地 Worker（http://localhost:8787）。
 
-生成静态产物：
+## 部署到 Cloudflare
 
-```sh
-pnpm build
-```
+1. 登录 Cloudflare 并创建 D1 数据库：
 
-产物位于 `dist/`，可部署到静态服务器，也可直接打开 `dist/index.html`。直接打开时，浏览器和 API 服务需允许 `file://` 页面的存储与跨域请求。
+   ```sh
+   pnpm exec wrangler login
+   pnpm exec wrangler d1 create chat-demo-db
+   ```
+
+2. 将返回的 `database_id` 填入 [wrangler.toml](wrangler.toml)。
+3. 构建前端、初始化远程表结构并部署 Worker 与静态资源：
+
+   ```sh
+   pnpm build
+   pnpm db:init:remote
+   pnpm worker:deploy
+   ```
 
 ## 功能
 
@@ -37,21 +53,25 @@ pnpm build
 
 ## 数据
 
-API Key 和设置保存在浏览器 localStorage，会话及附件原件保存在 IndexedDB，本地数据按浏览器用户配置和站点源（origin）隔离。发送对话、上传附件和使用语音功能时，相应内容会提交给配置的 API 服务。
+API Key 和设置保存在浏览器 localStorage。会话、消息和附件元数据通过 Worker 保存在 Cloudflare D1 中，不同设备访问时可以看到相同的对话记录。附件原件仅作为本机缓存保存在当前设备的 IndexedDB 中，这一版尚未启用服务端附件存储（R2）。发送对话、上传附件和使用语音功能时，相应内容会提交给配置的 API 服务。
 
-设置中的历史导入导出使用 ZIP 格式。导入会在确认并校验成功后替换全部本地会话和附件；导出包含会话与本地可用的图片原件，不包含 API Key、设置或非图片附件原件。格式与保留范围见[历史导入导出](src/services/chat/history/README.md)。
+设置中的历史导入导出使用 ZIP 格式。导入会在确认并校验成功后替换全部对话和本地附件，一次最多导入 10 个对话；导出包含会话与本地可用的图片原件，不包含 API Key、设置或非图片附件原件。格式与保留范围见[历史导入导出](src/services/chat/history/README.md)。
 
-设置 → 数据管理 → 删除所有对话，会在确认后清空全部本地会话、附件原件和未发送的草稿，停止正在生成的回复并回到新对话。API Key 和其他设置保留，已上传到 API 服务的文件不受影响。
+设置 → 数据管理 → 删除所有对话，会在确认后清空全部对话、本机附件原件和未发送的草稿，停止正在生成的回复并回到新对话。API Key 和其他设置保留，已上传到 API 服务的文件不受影响。
 
 ## 开发
 
-| 命令          | 用途                |
-| ------------- | ------------------- |
-| `pnpm dev`    | 启动开发服务器      |
-| `pnpm build`  | 构建到 `dist/`      |
-| `pnpm type`   | TypeScript 类型检查 |
-| `pnpm lint`   | oxlint 检查         |
-| `pnpm format` | oxfmt 格式化        |
+| 命令                  | 用途                            |
+| --------------------- | ------------------------------- |
+| `pnpm dev`            | 启动前端开发服务器（8090 端口） |
+| `pnpm worker:dev`     | 启动本地 Worker（8787 端口）    |
+| `pnpm worker:deploy`  | 部署 Worker 与静态资源          |
+| `pnpm build`          | 构建前端到 `dist/`              |
+| `pnpm db:init:local`  | 在本地 D1 数据库创建表          |
+| `pnpm db:init:remote` | 在远程 D1 数据库创建表          |
+| `pnpm type`           | TypeScript 类型检查             |
+| `pnpm lint`           | oxlint 检查                     |
+| `pnpm format`         | oxfmt 格式化                    |
 
 [rspack.config.ts](rspack.config.ts) 默认连接 `https://api.deepseek.com`。`createConfig({ apiOrigin, devServer })` 支持自定义 API 地址和开发服务器代理。
 
@@ -64,10 +84,13 @@ src/
   i18n/                中英文文案
   services/
     api/               API 请求、SSE 与协议类型
-    chat/              会话、消息分支、本地存储与历史导入导出
+    chat/              会话、消息分支、存储与历史导入导出
     markdown/          Markdown 解析、代码高亮与图表
     speech/            录音与朗读
   utils/               通用工具
+server/
+  index.ts             Worker 入口：会话 API 与静态资源回退
+  schema.sql           D1 表结构
 ```
 
 ## 许可证
