@@ -31,7 +31,7 @@ pnpm worker:dev
 pnpm dev
 ```
 
-Open `http://localhost:8090/#key=your-random-access-key`. The dev server proxies `/api` to the local Worker at http://localhost:8787. The key is read from the URL hash, saved in localStorage, and sent as an `Authorization: Bearer` header on API requests.
+Open `http://localhost:8090/#key=your-random-access-key`. The dev server proxies `/api` to the local Worker at http://localhost:8787. The key is read from the URL hash, saved in localStorage, and removed from the address bar; API requests send it as an `Authorization: Bearer` header.
 
 ## Deploying to Cloudflare
 
@@ -71,7 +71,7 @@ Open `http://localhost:8090/#key=your-random-access-key`. The dev server proxies
 
 Your API key and settings are stored in the browser's localStorage. Conversations, messages, and attachment metadata are stored in Cloudflare D1 through the Worker, so different devices see the same chat history. Original attachment files stay in the current device's IndexedDB as a local cache; server-side attachment storage (R2) is not enabled in this version. Sending messages, uploading attachments, and using speech features sends the relevant content to the configured API service.
 
-The Worker API requires the `ACCESS_KEY` secret. The frontend reads the key from the page URL hash (`#key=<ACCESS_KEY>`), keeps it in localStorage, and sends it as an `Authorization: Bearer` header. The hash is not sent to the server. Static assets remain public; if the key is missing or invalid, API requests return 401, the locally stored key is cleared, and the app asks you to reopen the page with a valid key.
+The Worker API requires the `ACCESS_KEY` secret. The frontend reads the key from the page URL hash (`#key=<ACCESS_KEY>`), keeps it in localStorage, removes it from the address bar, and sends it as an `Authorization: Bearer` header. The hash is not sent to the server. Static assets remain public; if the key is missing or invalid, API requests return 401, the locally stored key is cleared, and the app asks you to reopen the page with a valid key.
 
 History import and export in Settings use ZIP archives. After confirmation and successful validation, importing replaces all conversations and local attachments, with a limit of 10 chats per import. Exports include conversations and locally available original images, but exclude API keys, settings, and original non-image attachments. See the [history import/export documentation (Chinese)](src/services/chat/history/README.md) for the archive format and preservation details.
 

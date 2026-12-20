@@ -31,15 +31,29 @@ export const useAuthStatus = create<{ unauthorized: boolean }>(() => ({ unauthor
 
 export const getAccessKey = () => accessKey
 
-/** 读取书签地址 hash 里的访问密钥（#key=...），新密钥优先于本地缓存。 */
+/** 读取书签地址 hash 里的访问密钥（#key=...），新密钥优先于本地缓存，并从地址栏移除。 */
 export const initAccessKey = () => {
-  const fromHash = new URLSearchParams(location.hash.slice(1)).get(HASH_PARAM)?.trim()
-  if (!fromHash || fromHash === accessKey) {
+  const params = new URLSearchParams(location.hash.slice(1))
+  const fromHash = params.get(HASH_PARAM)?.trim()
+  if (!fromHash) {
     return
   }
-  accessKey = fromHash
-  writeStoredKey(fromHash)
-  useAuthStatus.setState({ unauthorized: false })
+  if (fromHash !== accessKey) {
+    accessKey = fromHash
+    writeStoredKey(fromHash)
+    useAuthStatus.setState({ unauthorized: false })
+  }
+  params.delete(HASH_PARAM)
+  const rest = params.toString()
+  try {
+    history.replaceState(
+      null,
+      '',
+      `${location.pathname}${location.search}${rest ? `#${rest}` : ''}`
+    )
+  } catch {
+    // 地址栏改写失败不影响已保存的访问密钥
+  }
 }
 
 export const markUnauthorized = () => {

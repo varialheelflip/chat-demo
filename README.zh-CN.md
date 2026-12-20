@@ -31,7 +31,7 @@ pnpm worker:dev
 pnpm dev
 ```
 
-打开 `http://localhost:8090/#key=your-random-access-key` 。开发服务器会将 `/api` 代理到本地 Worker（http://localhost:8787）。前端会从 URL hash 读取密钥并保存到 localStorage，请求接口时通过 `Authorization: Bearer` 请求头发送。
+打开 `http://localhost:8090/#key=your-random-access-key` 。开发服务器会将 `/api` 代理到本地 Worker（http://localhost:8787）。前端会从 URL hash 读取密钥并保存到 localStorage，随后从地址栏移除 hash；请求接口时通过 `Authorization: Bearer` 请求头发送。
 
 ## 部署到 Cloudflare
 
@@ -71,7 +71,7 @@ pnpm dev
 
 API Key 和设置保存在浏览器 localStorage。会话、消息和附件元数据通过 Worker 保存在 Cloudflare D1 中，不同设备访问时可以看到相同的对话记录。附件原件仅作为本机缓存保存在当前设备的 IndexedDB 中，这一版尚未启用服务端附件存储（R2）。发送对话、上传附件和使用语音功能时，相应内容会提交给配置的 API 服务。
 
-Worker 接口要求配置 `ACCESS_KEY` Secret。前端从页面地址 hash（`#key=<ACCESS_KEY>`）读取密钥并保存到 localStorage，后续接口请求通过 `Authorization: Bearer` 请求头发送；hash 不会发送到服务器。静态资源仍然公开；密钥缺失或无效时接口返回 401，本地缓存的密钥会被清除，界面会提示使用有效密钥的地址重新打开。
+Worker 接口要求配置 `ACCESS_KEY` Secret。前端从页面地址 hash（`#key=<ACCESS_KEY>`）读取密钥并保存到 localStorage，随后从地址栏移除密钥，后续接口请求通过 `Authorization: Bearer` 请求头发送；hash 不会发送到服务器。静态资源仍然公开；密钥缺失或无效时接口返回 401，本地缓存的密钥会被清除，界面会提示使用有效密钥的地址重新打开。
 
 设置中的历史导入导出使用 ZIP 格式。导入会在确认并校验成功后替换全部对话和本地附件，一次最多导入 10 个对话；导出包含会话与本地可用的图片原件，不包含 API Key、设置或非图片附件原件。格式与保留范围见[历史导入导出](src/services/chat/history/README.md)。
 
