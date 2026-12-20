@@ -31,7 +31,7 @@ pnpm dev
 
    ```sh
    pnpm exec wrangler login
-   pnpm exec wrangler d1 create chat-demo-db
+   pnpm exec wrangler d1 create deepseek-chat-db
    ```
 
 2. 将返回的 `database_id` 填入 [wrangler.toml](wrangler.toml)。

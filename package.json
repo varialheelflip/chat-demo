@@ -1,5 +1,5 @@
 {
-  "name": "chat-demo",
+  "name": "deepseek-chat",
   "version": "0.1.4",
   "description": "基于 DeepSeek API 的静态聊天示例。",
   "license": "MIT",
@@ -13,8 +13,8 @@
     "format": "oxfmt --write .",
     "worker:dev": "wrangler dev",
     "worker:deploy": "wrangler deploy",
-    "db:init:local": "wrangler d1 execute chat-demo-db --local --file=./server/schema.sql",
-    "db:init:remote": "wrangler d1 execute chat-demo-db --remote --file=./server/schema.sql"
+    "db:init:local": "wrangler d1 execute deepseek-chat-db --local --file=./server/schema.sql",
+    "db:init:remote": "wrangler d1 execute deepseek-chat-db --remote --file=./server/schema.sql"
   },
   "dependencies": {
     "@types/katex": "^0.16.5",

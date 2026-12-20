@@ -31,7 +31,7 @@ Open http://localhost:8090. The dev server proxies `/api` to the local Worker at
 
    ```sh
    pnpm exec wrangler login
-   pnpm exec wrangler d1 create chat-demo-db
+   pnpm exec wrangler d1 create deepseek-chat-db
    ```
 
 2. Put the returned `database_id` into [wrangler.toml](wrangler.toml).
