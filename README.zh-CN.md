@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-基于 DeepSeek API 的聊天示例。对话记录通过 Worker 存储在 Cloudflare D1 中，浏览器仍直接请求配置的 DeepSeek API 服务。首次使用时，请在设置中填写 API Key。
+基于 DeepSeek API 的聊天示例。对话记录通过 Worker 存储在 Cloudflare D1 中，浏览器仍直接请求配置的 DeepSeek API 服务。首次使用时，请在设置中填写 API Key。Worker 接口通过单一访问密钥保护。
 
 ## 运行
 
@@ -14,16 +14,24 @@ cd chat-demo
 pnpm install
 pnpm build
 pnpm db:init:local
-pnpm worker:dev
 ```
 
-另开一个终端启动前端开发服务器：
+在项目根目录创建 `.dev.vars`（已被 git 忽略），写入随机访问密钥：
 
 ```sh
+ACCESS_KEY=your-random-access-key
+```
+
+可用 `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"` 生成密钥。
+
+启动本地 Worker，再另开终端启动前端开发服务器：
+
+```sh
+pnpm worker:dev
 pnpm dev
 ```
 
-打开 http://localhost:8090 。开发服务器会将 `/api` 代理到本地 Worker（http://localhost:8787）。
+打开 `http://localhost:8090/#key=your-random-access-key` 。开发服务器会将 `/api` 代理到本地 Worker（http://localhost:8787）。前端会从 URL hash 读取密钥并保存到 localStorage，请求接口时通过 `Authorization: Bearer` 请求头发送。
 
 ## 部署到 Cloudflare
 
@@ -43,6 +51,14 @@ pnpm dev
    pnpm worker:deploy
    ```
 
+4. 配置 Worker Secret 作为访问密钥：
+
+   ```sh
+   pnpm exec wrangler secret put ACCESS_KEY
+   ```
+
+   在部署后的地址后加上 `#key=<ACCESS_KEY>` 打开并保存为书签即可。需要更换密钥时再次执行 `wrangler secret put ACCESS_KEY` 并更新书签，旧书签会立即失效。
+
 ## 功能
 
 - 多会话、自动标题、重命名与删除；编辑提问、重新生成和切换消息分支。
@@ -54,6 +70,8 @@ pnpm dev
 ## 数据
 
 API Key 和设置保存在浏览器 localStorage。会话、消息和附件元数据通过 Worker 保存在 Cloudflare D1 中，不同设备访问时可以看到相同的对话记录。附件原件仅作为本机缓存保存在当前设备的 IndexedDB 中，这一版尚未启用服务端附件存储（R2）。发送对话、上传附件和使用语音功能时，相应内容会提交给配置的 API 服务。
+
+Worker 接口要求配置 `ACCESS_KEY` Secret。前端从页面地址 hash（`#key=<ACCESS_KEY>`）读取密钥并保存到 localStorage，后续接口请求通过 `Authorization: Bearer` 请求头发送；hash 不会发送到服务器。静态资源仍然公开；密钥缺失或无效时接口返回 401，本地缓存的密钥会被清除，界面会提示使用有效密钥的地址重新打开。
 
 设置中的历史导入导出使用 ZIP 格式。导入会在确认并校验成功后替换全部对话和本地附件，一次最多导入 10 个对话；导出包含会话与本地可用的图片原件，不包含 API Key、设置或非图片附件原件。格式与保留范围见[历史导入导出](src/services/chat/history/README.md)。
 

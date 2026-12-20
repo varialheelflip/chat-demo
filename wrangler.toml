@@ -2,6 +2,9 @@ name = "deepseek-chat"
 main = "server/index.ts"
 compatibility_date = "2026-12-16"
 
+# 访问密钥不写在本文件中：本地开发放在 .dev.vars（ACCESS_KEY=...），
+# 线上通过 `wrangler secret put ACCESS_KEY` 配置。
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"

@@ -23,6 +23,7 @@ type Fetcher = {
 type Env = {
   DB: D1Database
   ASSETS: Fetcher
+  ACCESS_KEY?: string
 }
 
 type FileAttachment = {
@@ -105,8 +106,29 @@ class BadRequest extends Error {}
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json;charset=UTF-8' },
+    headers: {
+      'Content-Type': 'application/json;charset=UTF-8',
+      'Cache-Control': 'no-store',
+    },
   })
+
+const encoder = new TextEncoder()
+
+const timingSafeEqual = (left: string, right: string): boolean => {
+  const a = encoder.encode(left)
+  const b = encoder.encode(right)
+  let diff = a.length ^ b.length
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    diff |= (a[i] ?? 0) ^ (b[i] ?? 0)
+  }
+  return diff === 0
+}
+
+const readBearerToken = (request: Request): string | null => {
+  const header = request.headers.get('Authorization')
+  const match = header ? /^Bearer\s+(\S+)$/i.exec(header) : null
+  return match?.[1] ?? null
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -428,8 +450,18 @@ const handleApi = async (request: Request, env: Env): Promise<Response> => {
   const url = new URL(request.url)
   const db = env.DB
 
-  if (!url.pathname.startsWith('/api/')) {
+  if (!url.pathname.startsWith('/api/') && url.pathname !== '/api') {
     return env.ASSETS.fetch(request)
+  }
+
+  if (!env.ACCESS_KEY) {
+    // eslint-disable-next-line no-console
+    console.error('ACCESS_KEY is not configured')
+    return json({ error: 'Access key is not configured' }, 500)
+  }
+  const token = readBearerToken(request)
+  if (!token || !timingSafeEqual(token, env.ACCESS_KEY)) {
+    return json({ error: 'Unauthorized' }, 401)
   }
 
   if (url.pathname === '/api/sessions' && request.method === 'GET') {

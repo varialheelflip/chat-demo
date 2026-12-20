@@ -9,6 +9,8 @@ export const en = {
   untitledChat: 'New chat',
   sessionLoading: 'Loading chats...',
   sessionListLoadFailed: 'Unable to load the chat list. Please try again.',
+  authError:
+    'Access key is missing or invalid. Reopen the app with a URL containing #key=<ACCESS_KEY>.',
   sessionLoadFailed: 'Unable to load this chat. Please try again.',
   sessionSaveFailed:
     'Chats or attachments have not been saved locally. Retry before closing this page.',

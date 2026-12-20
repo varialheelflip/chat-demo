@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { markUnauthorized, withAuthHeaders } from './auth.js'
 import { toSessionSummary, type Session, type SessionSummary } from './types.js'
 
 /** IndexedDB 仅缓存附件原件；会话与消息保存在服务端 D1。 */
@@ -48,13 +49,27 @@ const getDB = () =>
 
 const sessionPath = (id: string) => `/api/sessions/${encodeURIComponent(id)}`
 
+class AuthError extends Error {
+  constructor() {
+    super('Unauthorized')
+    this.name = 'AuthError'
+  }
+}
+
 const errorFrom = async (response: Response) => {
+  if (response.status === 401) {
+    markUnauthorized()
+    return new AuthError()
+  }
   const text = await response.text().catch(() => '')
   return new Error(text || `Request failed: ${response.status}`)
 }
 
+const apiFetch = (path: string, init?: RequestInit) =>
+  fetch(path, { ...init, headers: withAuthHeaders(init?.headers) })
+
 const apiRequest = async <T = unknown>(path: string, init?: RequestInit): Promise<T> => {
-  const response = await fetch(path, init)
+  const response = await apiFetch(path, init)
   if (!response.ok) {
     throw await errorFrom(response)
   }
@@ -82,7 +97,7 @@ export const loadSessionSummaries = async (): Promise<SessionSummary[]> =>
   (await apiRequest<SessionSummary[]>('/api/sessions')).map(toSessionSummary)
 
 export const loadSession = async (id: string): Promise<Session | undefined> => {
-  const response = await fetch(sessionPath(id))
+  const response = await apiFetch(sessionPath(id))
   if (response.status === 404) {
     return undefined
   }
