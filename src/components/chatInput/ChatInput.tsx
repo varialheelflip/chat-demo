@@ -33,7 +33,7 @@ import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
-import { useTranslate } from '../../i18n/index.js'
+import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
 const MODEL_OPTIONS: SelectOption<ChatModel>[] = [
@@ -41,6 +41,12 @@ const MODEL_OPTIONS: SelectOption<ChatModel>[] = [
   { value: 'deepseek-v4-pro', label: 'Pro' },
 ]
 const THINKING_LEVELS: ThinkingEffort[] = ['none', 'low', 'high', 'max']
+const THINKING_LEVEL_KEYS: Record<ThinkingEffort, TranslationKey> = {
+  none: 'thinkingLevelNone',
+  low: 'thinkingLevelLow',
+  high: 'thinkingLevelHigh',
+  max: 'thinkingLevelMax',
+}
 
 /** 输入框：自适应高度的文本框 + 文件 + 模型、思考强度与智能搜索 + 语音输入 + 发送 / 停止 */
 export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: string | null }) {
@@ -138,10 +144,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // 移动端录音时用频谱替代输入框内容
   const recording = voice.status === 'recording'
 
-  const thinkingOptions = THINKING_LEVELS.map((level) => {
+  const thinkingOptions = THINKING_LEVELS.map((effort) => {
+    const level = t(THINKING_LEVEL_KEYS[effort])
     const label = t('thinkingLevelOption', { level })
     return {
-      value: level,
+      value: effort,
       label,
       triggerLabel: (
         <>
@@ -227,7 +234,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         {/* 模型 / 思考强度 / 智能搜索开关，搜索 tooltip 在按钮上方 */}
         <div ref={togglesRef} className={styles.toggles}>
           <Select
-            className={styles.select}
+            className={clsx(styles.select, model === 'deepseek-v4-pro' && styles.selected)}
             menuAlign="start"
             ariaLabel={t('modelSelect')}
             value={model}
