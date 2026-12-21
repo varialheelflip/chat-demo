@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatModel, ThinkingEffort } from './api/types.js'
+import type { ThinkingEffort } from './api/types.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
@@ -8,14 +8,13 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、模型、思考强度与智能搜索开关、侧边栏收起状态 */
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、思考强度与智能搜索开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
   themePreference: ThemePreference
   location: UserLocation | null
   ttsVoice: TtsVoice
-  model: ChatModel
   thinkingEffort: ThinkingEffort
   search: boolean
   siderCollapsed: boolean
@@ -27,7 +26,6 @@ const KEYS = {
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
   ttsVoice: 'chat-demo:tts-voice',
-  model: 'chat-demo:model',
   /** 兼容旧版布尔值：true 视为 high */
   thinkingEffort: 'chat-demo:thinking',
   search: 'chat-demo:search',
@@ -91,10 +89,6 @@ const initialThemePreference = (): ThemePreference => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
-/** 未保存过时使用默认模型 deepseek-flash */
-const initialModel = (): ChatModel =>
-  read(KEYS.model) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash'
-
 /** 未保存过时为 none；旧版开启深度思考视为 high */
 const initialThinkingEffort = (): ThinkingEffort => {
   const saved = read(KEYS.thinkingEffort)
@@ -110,7 +104,6 @@ export const useSettings = create<Settings>(() => ({
   location: initialLocation(),
   themePreference: initialThemePreference(),
   ttsVoice: initialTtsVoice(),
-  model: initialModel(),
   thinkingEffort: initialThinkingEffort(),
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
@@ -140,11 +133,6 @@ export const setTtsVoice = (ttsVoice: TtsVoice) => {
 export const setApiKey = (apiKey: string | null) => {
   write(KEYS.apiKey, apiKey)
   useSettings.setState({ apiKey })
-}
-
-export const setModel = (model: ChatModel) => {
-  write(KEYS.model, model)
-  useSettings.setState({ model })
 }
 
 export const setThinkingEffort = (thinkingEffort: ThinkingEffort) => {

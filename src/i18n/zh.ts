@@ -134,7 +134,6 @@ export const zh = {
   uploadFileStatusFailed: '上传失败',
   uploadRetry: '{message}，点击重试',
   chatInputPlaceholderChat: '请输入消息',
-  modelSelect: '模型',
   thinkingSwitch: '深度思考',
   thinkingLevelOption: '深度思考: {level}',
   thinkingLevelNone: '关',

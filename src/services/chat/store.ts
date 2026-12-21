@@ -39,8 +39,8 @@ import {
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 为默认模型，同时支持深度思考与图片输入 */
-const DEFAULT_MODEL: ChatModel = 'deepseek-flash'
+/** deepseek-flash 同时支持深度思考与图片输入 */
+const MODEL: ChatModel = 'deepseek-flash'
 /** 所有生成请求统一携带的助手身份说明 */
 const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
@@ -268,14 +268,14 @@ const resolveThinkingEffort = (
   reply.thinkingEffort ??
   (reply.thinking === undefined ? fallback : reply.thinking ? 'high' : 'none')
 
-/** 按当前设置创建回复：记录模型、思考强度与智能搜索开关。 */
+/** 按当前设置创建回复：记录思考强度与智能搜索开关。 */
 const createReply = (): AssistantMessage => {
-  const { model, thinkingEffort, search } = useSettings.getState()
+  const { thinkingEffort, search } = useSettings.getState()
   return {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model,
+    model: MODEL,
     thinking: thinkingEffort !== 'none',
     thinkingEffort,
     search,
@@ -718,11 +718,11 @@ export const continueReply = (sessionId: string, messageId: string) => {
   ) {
     return
   }
-  const { model, thinkingEffort, search } = useSettings.getState()
+  const { thinkingEffort, search } = useSettings.getState()
   const reply: AssistantMessage = {
     ...previous,
-    // 未记录请求配置的回复，续写时使用当前设置。
-    model: previous.model ?? model,
+    // 未记录请求配置的回复，续写时使用默认模型和当前开关。
+    model: previous.model ?? MODEL,
     thinking: previous.thinking ?? (thinkingEffort !== 'none'),
     thinkingEffort: resolveThinkingEffort(previous, thinkingEffort),
     search: previous.search ?? search,
@@ -1030,7 +1030,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
-            model: initial.model ?? DEFAULT_MODEL,
+            model: initial.model ?? MODEL,
             system: SYSTEM_PROMPT,
             messages,
             thinking: { type: effort === 'none' ? 'disabled' : 'enabled' },

@@ -7,8 +7,8 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import type { ChatModel, ThinkingEffort } from '../../services/api/types.js'
-import { setModel, setSearch, setThinkingEffort, useSettings } from '../../services/settings.js'
+import type { ThinkingEffort } from '../../services/api/types.js'
+import { setSearch, setThinkingEffort, useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -23,7 +23,7 @@ import {
 } from '../../services/chat/drafts.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { IconButton } from '../base/IconButton.js'
-import { Select, type SelectOption } from '../base/Select.js'
+import { Select } from '../base/Select.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 import { DragMask, useFileDrop } from './DragMask.js'
@@ -36,10 +36,6 @@ import { Spectrum } from './Spectrum.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
-const MODEL_OPTIONS: SelectOption<ChatModel>[] = [
-  { value: 'deepseek-flash', label: 'Flash' },
-  { value: 'deepseek-v4-pro', label: 'Pro' },
-]
 const THINKING_LEVELS: ThinkingEffort[] = ['none', 'low', 'high', 'max']
 const THINKING_LEVEL_KEYS: Record<ThinkingEffort, TranslationKey> = {
   none: 'thinkingLevelNone',
@@ -48,7 +44,7 @@ const THINKING_LEVEL_KEYS: Record<ThinkingEffort, TranslationKey> = {
   max: 'thinkingLevelMax',
 }
 
-/** 输入框：自适应高度的文本框 + 文件 + 模型、思考强度与智能搜索 + 语音输入 + 发送 / 停止 */
+/** 输入框：自适应高度的文本框 + 文件 + 思考强度与智能搜索 + 语音输入 + 发送 / 停止 */
 export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: string | null }) {
   // 切换目标时释放录音、转写和 DOM 状态；文字与附件由草稿服务保留。
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
@@ -63,7 +59,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
-  const model = useSettings((state) => state.model)
   const thinkingEffort = useSettings((state) => state.thinkingEffort)
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
@@ -87,7 +82,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     const observer = new ResizeObserver(updateLabels)
     observer.observe(toggles)
     return () => observer.disconnect()
-  }, [t, model, thinkingEffort])
+  }, [t, thinkingEffort])
 
   const acceptFiles = (files: File[]) => {
     if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
@@ -231,16 +226,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       </div>
       <div className={styles.functionRow}>
-        {/* 模型 / 思考强度 / 智能搜索开关，搜索 tooltip 在按钮上方 */}
+        {/* 思考强度 / 智能搜索开关，搜索 tooltip 在按钮上方 */}
         <div ref={togglesRef} className={styles.toggles}>
-          <Select
-            className={clsx(styles.select, model === 'deepseek-v4-pro' && styles.selected)}
-            menuAlign="start"
-            ariaLabel={t('modelSelect')}
-            value={model}
-            options={MODEL_OPTIONS}
-            onChange={setModel}
-          />
           <Select
             className={clsx(styles.select, thinkingEffort !== 'none' && styles.selected)}
             menuAlign="start"

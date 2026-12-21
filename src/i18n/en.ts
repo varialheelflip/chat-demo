@@ -142,7 +142,6 @@ export const en = {
   uploadFileStatusFailed: 'Upload failed',
   uploadRetry: '{message}. Click to retry',
   chatInputPlaceholderChat: 'Enter a message',
-  modelSelect: 'Model',
   thinkingSwitch: 'DeepThink',
   thinkingLevelOption: 'DeepThink: {level}',
   thinkingLevelNone: 'None',
