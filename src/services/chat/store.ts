@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
 import { ApiError, streamMessage } from '../api/client.js'
-import type { ChatModel, CreateMessageRequest } from '../api/types.js'
+import type { ChatModel, CreateMessageRequest, ThinkingEffort } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
   cancelUpload,
@@ -39,8 +39,8 @@ import {
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
+/** deepseek-flash 为默认模型，同时支持深度思考与图片输入 */
+const DEFAULT_MODEL: ChatModel = 'deepseek-flash'
 /** 所有生成请求统一携带的助手身份说明 */
 const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
@@ -260,15 +260,24 @@ export const bindChatPersistence = () => {
   }
 }
 
-/** 按当前开关创建回复：深度思考对应 thinking，智能搜索控制 deepseek_web_search。 */
+/** 历史消息只记录布尔开关；旧版开启深度思考对应 high。 */
+const resolveThinkingEffort = (
+  reply: AssistantMessage,
+  fallback: ThinkingEffort
+): ThinkingEffort =>
+  reply.thinkingEffort ??
+  (reply.thinking === undefined ? fallback : reply.thinking ? 'high' : 'none')
+
+/** 按当前设置创建回复：记录模型、思考强度与智能搜索开关。 */
 const createReply = (): AssistantMessage => {
-  const { thinking, search } = useSettings.getState()
+  const { model, thinkingEffort, search } = useSettings.getState()
   return {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
-    thinking,
+    model,
+    thinking: thinkingEffort !== 'none',
+    thinkingEffort,
     search,
     prefix: true,
     status: 'pending',
@@ -709,12 +718,13 @@ export const continueReply = (sessionId: string, messageId: string) => {
   ) {
     return
   }
-  const { thinking, search } = useSettings.getState()
+  const { model, thinkingEffort, search } = useSettings.getState()
   const reply: AssistantMessage = {
     ...previous,
-    // 未记录请求配置的回复，续写时使用默认模型和当前开关。
-    model: previous.model ?? MODEL,
-    thinking: previous.thinking ?? thinking,
+    // 未记录请求配置的回复，续写时使用当前设置。
+    model: previous.model ?? model,
+    thinking: previous.thinking ?? (thinkingEffort !== 'none'),
+    thinkingEffort: resolveThinkingEffort(previous, thinkingEffort),
     search: previous.search ?? search,
     status: 'pending',
     stopReason: undefined,
@@ -1009,20 +1019,22 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         reply = { ...reply, latestReminder }
         updateReply(sessionId, reply)
         persist(sessionId)
+        const effort = resolveThinkingEffort(initial, 'none')
         const messages = toRequestMessages(
           prepared.history,
           prepared.question,
           prepared.prefix,
-          initial.thinking ?? false,
+          effort !== 'none',
           latestReminder
         )
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
-            model: initial.model ?? MODEL,
+            model: initial.model ?? DEFAULT_MODEL,
             system: SYSTEM_PROMPT,
             messages,
-            thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+            thinking: { type: effort === 'none' ? 'disabled' : 'enabled' },
+            output_config: { effort },
             safety_check: SAFETY_CHECK,
             tools: serverTools(initial.search ?? false),
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),

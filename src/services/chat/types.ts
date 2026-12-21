@@ -7,6 +7,7 @@ import type {
   StopDetails,
   StopReason,
   TextCitation,
+  ThinkingEffort,
 } from '../api/types.js'
 
 /**
@@ -79,10 +80,12 @@ export type AssistantMessage = MessageBranch & {
   id: string
   role: 'assistant'
   createdAt: number
-  /** 未记录模型时为 null，续写使用当前默认模型。 */
+  /** 未记录模型时为 null，续写使用当前选择。 */
   model: ChatModel | null
   /** 请求时是否开启深度思考 */
   thinking?: boolean
+  /** 请求时的思考强度；历史消息缺少此字段时按 thinking 兼容，开启视为 high */
+  thinkingEffort?: ThinkingEffort
   /** 请求时是否声明 deepseek_web_search；关闭时仍声明 deepseek_read_url */
   search?: boolean
   /** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */

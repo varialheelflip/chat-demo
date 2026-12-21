@@ -13,6 +13,9 @@ declare const styles: {
   readonly "mirror": string;
   readonly "functionRow": string;
   readonly "toggles": string;
+  readonly "select": string;
+  readonly "longLabel": string;
+  readonly "shortLabel": string;
   readonly "collapsedToggles": string;
   readonly "toggleLabel": string;
   readonly "toggle": string;

@@ -1,11 +1,17 @@
 import clsx from 'clsx'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useAnchoredPosition, useDismiss } from './anchored.js'
+import { useAnchoredPosition, useDismiss, type Align } from './anchored.js'
 import { IconCheckOutline16, IconChevronDownOutline14 } from './icons.js'
 import styles from './Select.module.css'
 
-export type SelectOption<T extends string> = { value: T; label: string; lang?: string }
+export type SelectOption<T extends string> = {
+  value: T
+  label: string
+  /** 触发器内的展示内容；缺省显示 label。 */
+  triggerLabel?: ReactNode
+  lang?: string
+}
 
 /**
  * 胶囊形选择器：触发器高 36px、圆角 18px、浅灰底，下拉菜单选中项右侧打勾；
@@ -18,6 +24,7 @@ export const Select = <T extends string>({
   placeholder,
   ariaLabel,
   className,
+  menuAlign = 'end',
   disabled = false,
 }: {
   value: T
@@ -26,15 +33,16 @@ export const Select = <T extends string>({
   placeholder?: string
   ariaLabel?: string
   className?: string
+  menuAlign?: Align
   disabled?: boolean
 }) => {
   const [open, setOpen] = useState(false)
   const current = options.find((option) => option.value === value)
-  // 菜单贴右侧展开，最多 320px 高，超出在菜单内滚动
+  // 菜单默认贴右侧展开，最多 320px 高，超出在菜单内滚动
   const { anchorRef, floatingRef, position } = useAnchoredPosition<
     HTMLButtonElement,
     HTMLDivElement
-  >(open, { align: 'end', maxHeight: 320, minSpace: 160 })
+  >(open, { align: menuAlign, maxHeight: 320, minSpace: 160 })
   // Esc 只关菜单，不让外层弹窗一起关闭
   useDismiss(open, [anchorRef, floatingRef], () => setOpen(false), { captureEscape: true })
 
@@ -51,7 +59,7 @@ export const Select = <T extends string>({
         onClick={() => setOpen((value) => !value)}
       >
         {current ? (
-          <span lang={current.lang}>{current.label}</span>
+          <span lang={current.lang}>{current.triggerLabel ?? current.label}</span>
         ) : (
           <span className={styles.placeholder}>{placeholder}</span>
         )}

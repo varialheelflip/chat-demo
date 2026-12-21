@@ -7,7 +7,8 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import { setSearch, setThinking, useSettings } from '../../services/settings.js'
+import type { ChatModel, ThinkingEffort } from '../../services/api/types.js'
+import { setModel, setSearch, setThinkingEffort, useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -22,6 +23,7 @@ import {
 } from '../../services/chat/drafts.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { IconButton } from '../base/IconButton.js'
+import { Select, type SelectOption } from '../base/Select.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 import { DragMask, useFileDrop } from './DragMask.js'
@@ -34,7 +36,13 @@ import { Spectrum } from './Spectrum.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
-/** 输入框：自适应高度的文本框 + 文件 + 深度思考与智能搜索开关 + 语音输入 + 发送 / 停止 */
+const MODEL_OPTIONS: SelectOption<ChatModel>[] = [
+  { value: 'deepseek-flash', label: 'Flash' },
+  { value: 'deepseek-v4-pro', label: 'Pro' },
+]
+const THINKING_LEVELS: ThinkingEffort[] = ['none', 'low', 'high', 'max']
+
+/** 输入框：自适应高度的文本框 + 文件 + 模型、思考强度与智能搜索 + 语音输入 + 发送 / 停止 */
 export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: string | null }) {
   // 切换目标时释放录音、转写和 DOM 状态；文字与附件由草稿服务保留。
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
@@ -49,7 +57,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
-  const thinking = useSettings((state) => state.thinking)
+  const model = useSettings((state) => state.model)
+  const thinkingEffort = useSettings((state) => state.thinkingEffort)
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
@@ -72,7 +81,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     const observer = new ResizeObserver(updateLabels)
     observer.observe(toggles)
     return () => observer.disconnect()
-  }, [t])
+  }, [t, model, thinkingEffort])
 
   const acceptFiles = (files: File[]) => {
     if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
@@ -128,6 +137,21 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   // 移动端录音时用频谱替代输入框内容
   const recording = voice.status === 'recording'
+
+  const thinkingOptions = THINKING_LEVELS.map((level) => {
+    const label = t('thinkingLevelOption', { level })
+    return {
+      value: level,
+      label,
+      triggerLabel: (
+        <>
+          <IconThinkOutline14 />
+          <span className={styles.longLabel}>{label}</span>
+          <span className={styles.shortLabel}>{level}</span>
+        </>
+      ),
+    }
+  })
 
   // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
   const canSend = !importingHistory && !streaming && voice.status === 'idle' && draftReady
@@ -200,20 +224,24 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       </div>
       <div className={styles.functionRow}>
-        {/* 深度思考 / 智能搜索开关，tooltip 在按钮上方 */}
+        {/* 模型 / 思考强度 / 智能搜索开关，搜索 tooltip 在按钮上方 */}
         <div ref={togglesRef} className={styles.toggles}>
-          <Tooltip content={t('deactivatedThinkTooltip')}>
-            <button
-              type="button"
-              className={clsx(styles.toggle, thinking && styles.selected)}
-              aria-label={t('thinkingSwitch')}
-              aria-pressed={thinking}
-              onClick={() => setThinking(!thinking)}
-            >
-              <IconThinkOutline14 />
-              <span className={styles.toggleLabel}>{t('thinkingSwitch')}</span>
-            </button>
-          </Tooltip>
+          <Select
+            className={styles.select}
+            menuAlign="start"
+            ariaLabel={t('modelSelect')}
+            value={model}
+            options={MODEL_OPTIONS}
+            onChange={setModel}
+          />
+          <Select
+            className={clsx(styles.select, thinkingEffort !== 'none' && styles.selected)}
+            menuAlign="start"
+            ariaLabel={t('thinkingSwitch')}
+            value={thinkingEffort}
+            options={thinkingOptions}
+            onChange={setThinkingEffort}
+          />
           <Tooltip content={t('deactivatedSearchTooltip')}>
             <button
               type="button"
